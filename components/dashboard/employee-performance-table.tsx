@@ -5,18 +5,27 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
-import { ArrowUpDown, Search, Users, Loader2, AlertCircle } from "lucide-react"
+import { ArrowUpDown, Search, Users, Loader2, AlertCircle, TrendingUp, TrendingDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
-// Interface matching our API response
+// --- 1. UPDATED SALARY MAPPING ---
+const SALARY_MAPPING: Record<string, number> = {
+  "vaibhav9913": 20000,
+  "bhavesh1609": 30000,
+  "sanjay0206": 35000,
+  "Admin@2610": 0, // Default for Admin (optional)
+}
+
+// Interface matching API response
 interface EmployeeData {
   username: string
   role: string
   tasksCompleted: number
   totalWorkValue: number
+  // Salary & Difference are calculated locally
 }
 
-type SortField = "username" | "role" | "tasksCompleted" | "totalWorkValue"
+type SortField = "username" | "role" | "tasksCompleted" | "totalWorkValue" | "salary" | "difference"
 type SortDirection = "asc" | "desc"
 
 export function EmployeePerformanceTable() {
@@ -25,10 +34,9 @@ export function EmployeePerformanceTable() {
   const [error, setError] = useState("")
 
   const [searchTerm, setSearchTerm] = useState("")
-  const [sortField, setSortField] = useState<SortField>("totalWorkValue")
+  const [sortField, setSortField] = useState<SortField>("difference")
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc")
 
-  // Fetch Real Data on Mount
   useEffect(() => {
     async function fetchData() {
       try {
@@ -54,17 +62,16 @@ export function EmployeePerformanceTable() {
     }).format(value)
   }
 
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === "asc" ? "desc" : "asc")
-    } else {
-      setSortField(field)
-      setSortDirection("desc")
-    }
-  }
+  // --- 2. MERGE API DATA WITH LOCAL SALARY ---
+  const processedData = data.map(emp => {
+    // If username matches mapping, use that salary. Otherwise default to 0.
+    const salary = SALARY_MAPPING[emp.username] || 0 
+    const difference = emp.totalWorkValue - salary
+    return { ...emp, salary, difference }
+  })
 
-  // Filter and Sort Logic applied to Real Data
-  const filteredAndSortedData = data
+  // --- 3. FILTER & SORT ---
+  const filteredAndSortedData = processedData
     .filter(
       (emp) =>
         emp.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -73,11 +80,21 @@ export function EmployeePerformanceTable() {
     .sort((a, b) => {
       const aVal = a[sortField]
       const bVal = b[sortField]
+      
       if (typeof aVal === "string" && typeof bVal === "string") {
         return sortDirection === "asc" ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal)
       }
       return sortDirection === "asc" ? (aVal as number) - (bVal as number) : (bVal as number) - (aVal as number)
     })
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === "asc" ? "desc" : "asc")
+    } else {
+      setSortField(field)
+      setSortDirection("desc")
+    }
+  }
 
   const getRoleBadgeClass = (role: string) => {
     if (!role) return "bg-gray-100 text-gray-600"
@@ -89,7 +106,6 @@ export function EmployeePerformanceTable() {
     return "bg-muted text-muted-foreground border-border"
   }
 
-  // Get current month name for the title
   const currentMonthName = new Date().toLocaleString('default', { month: 'long' })
 
   return (
@@ -101,9 +117,8 @@ export function EmployeePerformanceTable() {
               <Users className="w-4 h-4 text-primary" />
             </div>
             <div>
-              {/* Updated Title to reflect Monthly Data */}
               <CardTitle className="text-base font-semibold">Monthly Employee Performance</CardTitle>
-              <p className="text-xs text-muted-foreground">Work generated in {currentMonthName}</p>
+              <p className="text-xs text-muted-foreground">Work generated vs Salary ({currentMonthName})</p>
             </div>
           </div>
           <div className="relative w-full sm:w-[200px]">
@@ -134,24 +149,28 @@ export function EmployeePerformanceTable() {
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="text-xs font-semibold">
+                    <TableHead className="text-xs font-semibold w-[140px]">
                       <Button variant="ghost" size="sm" onClick={() => handleSort("username")} className="p-0 h-auto font-semibold text-xs hover:bg-transparent">
                         Employee <ArrowUpDown className="ml-1.5 h-3 w-3" />
                       </Button>
                     </TableHead>
-                    <TableHead className="text-xs font-semibold">
-                      <Button variant="ghost" size="sm" onClick={() => handleSort("role")} className="p-0 h-auto font-semibold text-xs hover:bg-transparent">
-                        Role <ArrowUpDown className="ml-1.5 h-3 w-3" />
-                      </Button>
-                    </TableHead>
+                    <TableHead className="text-xs font-semibold">Role</TableHead>
+                    
                     <TableHead className="text-xs font-semibold text-right">
-                      <Button variant="ghost" size="sm" onClick={() => handleSort("tasksCompleted")} className="p-0 h-auto font-semibold text-xs hover:bg-transparent">
-                        Tasks <ArrowUpDown className="ml-1.5 h-3 w-3" />
+                      <Button variant="ghost" size="sm" onClick={() => handleSort("salary")} className="p-0 h-auto font-semibold text-xs hover:bg-transparent">
+                        Salary <ArrowUpDown className="ml-1.5 h-3 w-3" />
                       </Button>
                     </TableHead>
+
                     <TableHead className="text-xs font-semibold text-right">
                       <Button variant="ghost" size="sm" onClick={() => handleSort("totalWorkValue")} className="p-0 h-auto font-semibold text-xs hover:bg-transparent">
                         Generated <ArrowUpDown className="ml-1.5 h-3 w-3" />
+                      </Button>
+                    </TableHead>
+
+                    <TableHead className="text-xs font-semibold text-right">
+                      <Button variant="ghost" size="sm" onClick={() => handleSort("difference")} className="p-0 h-auto font-semibold text-xs hover:bg-transparent">
+                        Net P/L <ArrowUpDown className="ml-1.5 h-3 w-3" />
                       </Button>
                     </TableHead>
                   </TableRow>
@@ -159,25 +178,39 @@ export function EmployeePerformanceTable() {
                 <TableBody>
                   {filteredAndSortedData.length === 0 ? (
                      <TableRow>
-                       <TableCell colSpan={4} className="text-center h-24 text-muted-foreground">
+                       <TableCell colSpan={5} className="text-center h-24 text-muted-foreground">
                          No performance data found for {currentMonthName}.
                        </TableCell>
                      </TableRow>
                   ) : (
-                    filteredAndSortedData.map((employee) => (
-                      <TableRow key={employee.username} className="group hover:bg-muted/50">
-                        <TableCell className="font-medium text-sm">{employee.username}</TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className={`text-[10px] font-medium truncate max-w-[150px] ${getRoleBadgeClass(employee.role)}`}>
-                            {employee.role}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right text-sm tabular-nums">{employee.tasksCompleted}</TableCell>
-                        <TableCell className="text-right font-semibold text-sm text-emerald-600 tabular-nums">
-                          {formatCurrency(employee.totalWorkValue)}
-                        </TableCell>
-                      </TableRow>
-                    ))
+                    filteredAndSortedData.map((employee) => {
+                      const isProfit = employee.difference >= 0;
+                      return (
+                        <TableRow key={employee.username} className="group hover:bg-muted/50">
+                          <TableCell className="font-medium text-sm">{employee.username}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className={`text-[10px] font-medium truncate max-w-[120px] ${getRoleBadgeClass(employee.role)}`}>
+                              {employee.role}
+                            </Badge>
+                          </TableCell>
+                          
+                          <TableCell className="text-right text-sm tabular-nums text-muted-foreground">
+                            {formatCurrency(employee.salary)}
+                          </TableCell>
+
+                          <TableCell className="text-right font-semibold text-sm tabular-nums">
+                            {formatCurrency(employee.totalWorkValue)}
+                          </TableCell>
+
+                          <TableCell className={`text-right font-bold text-sm tabular-nums ${isProfit ? "text-emerald-600" : "text-red-500"}`}>
+                            <div className="flex items-center justify-end gap-1">
+                                {isProfit ? <TrendingUp className="w-3 h-3"/> : <TrendingDown className="w-3 h-3"/>}
+                                {isProfit ? "+" : ""}{formatCurrency(employee.difference)}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
                   )}
                 </TableBody>
               </Table>
@@ -185,11 +218,16 @@ export function EmployeePerformanceTable() {
             
             <div className="flex items-center justify-between px-4 py-3 border-t border-border bg-muted/10 mt-auto">
               <span className="text-xs text-muted-foreground">
-                {filteredAndSortedData.length} active employees
+                {filteredAndSortedData.length} employees
               </span>
-              <span className="text-xs font-semibold">
-                Total: {formatCurrency(filteredAndSortedData.reduce((acc, emp) => acc + emp.totalWorkValue, 0))}
-              </span>
+              <div className="flex gap-4">
+                 <span className="text-xs text-muted-foreground">
+                    Total Salary: <span className="font-semibold text-foreground">{formatCurrency(filteredAndSortedData.reduce((acc, emp) => acc + emp.salary, 0))}</span>
+                 </span>
+                 <span className="text-xs text-muted-foreground">
+                    Total Generated: <span className="font-semibold text-foreground">{formatCurrency(filteredAndSortedData.reduce((acc, emp) => acc + emp.totalWorkValue, 0))}</span>
+                 </span>
+              </div>
             </div>
           </>
         )}

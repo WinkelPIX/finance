@@ -20,10 +20,10 @@ export async function GET() {
     const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
 
     const performanceData = await Employee.aggregate([
-      // 1. Start with Employees (so we get everyone, even with 0 work)
+      // 1. Start with Employees
       {
         $match: {
-          role: "Employee" // Filter by role as requested
+          role: "Employee" 
         }
       },
       // 2. Join with Tasks for THIS MONTH only
@@ -34,8 +34,7 @@ export async function GET() {
           pipeline: [
             {
               $addFields: {
-                // Convert string date to object for filtering
-                realDate: { $toDate: "$workGivenDate" }, // Using workGivenDate or createdAt
+                realDate: { $toDate: "$workGivenDate" },
                 numericAmount: { 
                   $convert: { input: "$paymentAmount", to: "double", onError: 0, onNull: 0 } 
                 }
@@ -57,19 +56,27 @@ export async function GET() {
           as: "monthlyTasks"
         }
       },
-      // 3. Calculate Totals from the joined 'monthlyTasks' array
+      // 3. Project Totals AND Salary
       {
         $project: {
           _id: 0,
           username: "$username",
-          role: "$role", // Or use "$department" if you prefer
+          role: "$role",
+          // Get Salary (default to 0 if missing)
+          salary: { $ifNull: ["$salary", 0] },
           tasksCompleted: { $size: "$monthlyTasks" },
           totalWorkValue: { $sum: "$monthlyTasks.numericAmount" }
         }
       },
-      // 4. Sort by highest earner
+      // 4. Calculate Difference (Generated - Salary)
       {
-        $sort: { totalWorkValue: -1 }
+        $addFields: {
+          difference: { $subtract: ["$totalWorkValue", "$salary"] }
+        }
+      },
+      // 5. Sort by highest Profit (Difference) first
+      {
+        $sort: { difference: -1 }
       }
     ]);
 
